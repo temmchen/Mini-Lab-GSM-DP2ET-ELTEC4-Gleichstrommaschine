@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Kennlinien-Dashboard Gleichstrommotor</title>
+  <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  <style>
+    :root {
+      --bg: #f7f6f2;
+      --surface: #ffffff;
+      --border: #d4d1ca;
+      --accent: #205493;
+      --accent2: #d66a00;
+      --text: #222;
+      --muted: #666;
+      --space: 0.75rem;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: var(--space);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+                   Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: var(--space);
+    }
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(260px, 320px) 1fr;
+      gap: 1.2rem;
+      align-items: flex-start;
+    }
+    @media (max-width: 800px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      margin-top: 0;
+      margin-bottom: 0.6rem;
+    }
+    .card p {
+      font-size: 0.9rem;
+      margin-top: 0.1rem;
+      margin-bottom: 0.6rem;
+      color: var(--muted);
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      margin-bottom: 0.15rem;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 0.4rem 0.5rem;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      margin-bottom: 0.5rem;
+    }
+    input[type="number"]:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.9rem;
+      cursor: pointer;
+      margin-top: 0.3rem;
+    }
+    button:hover { background: #153a67; }
+    .small {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+    #plot {
+      width: 100%;
+      height: 520px;
+    }
+    .result {
+      font-size: 0.9rem;
+      margin-top: 0.4rem;
+    }
+    .result strong { color: var(--accent2); }
+    .hint {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.6rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+      background: #ffe9cf;
+      color: #774000;
+      font-size: 0.7rem;
+      margin-left: 0.35rem;
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <h1>Kennlinien-Dashboard: Fremderregter Gleichstrommotor</h1>
+
+  <div class="grid">
+    <!-- Steuerkarte -->
+    <div class="card">
+      <h2>Parameter der Kennlinie <span class="badge">Arbeitsauftrag</span></h2>
+      <p>Übertragen Sie die Werte aus Ihrer Aufgabe in die Felder. Das Dashboard
+         zeichnet die Kennlinie n(M) und markiert den von Ihnen gewählten
+         Betriebspunkt.</p>
+
+      <label for="n0">Leerlaufdrehzahl n₀ [min⁻¹]</label>
+      <!-- neutraler Startwert, NICHT 1500 -->
+      <input type="number" id="n0" value="1600" step="10"
+             placeholder="z.B. 1500" />
+
+      <div class="row">
+        <div>
+          <label for="nN">Nenndrehzahl n_N [min⁻¹]</label>
+          <!-- neutraler Startwert, NICHT 1400 -->
+          <input type="number" id="nN" value="1450" step="10"
+                 placeholder="z.B. 1400" />
+        </div>
+        <div>
+          <label for="MN">Nennmoment M_N [Nm]</label>
+          <!-- neutraler Startwert, NICHT 50 -->
+          <input type="number" id="MN" value="40" step="1"
+                 placeholder="z.B. 50" />
+        </div>
+      </div>
+
+      <hr style="margin:0.6rem 0 0.4rem;border:none;border-top:1px solid var(--border);">
+
+      <label for="Mgesucht">Gesuchtes Drehmoment M(gesucht) [Nm]</label>
+      <input type="number" id="Mgesucht" value="" step="1"
+             placeholder="z.B. 25 oder 30" />
+
+      <button id="update">Kennlinie zeichnen</button>
+      <div class="small">
+        Hinweis: Verwenden Sie für Aufgabe 1 und 2 die Angaben aus Ihrem Arbeitsblatt.
+      </div>
+
+      <div class="result" id="textErgebnis"></div>
+
+      <div class="hint">
+        1. Geben Sie die Werte ein und zeichnen Sie die Kennlinie.<br>
+        2. Schätzen Sie den Wert aus der Grafik, bevor Sie den Tooltip ablesen.<br>
+        3. Vergleichen Sie mit Ihrem Rechenergebnis.
+      </div>
+    </div>
+
+    <!-- Plot -->
+    <div class="card">
+      <h2>Drehzahl-Drehmoment-Kennlinie n = f(M)</h2>
+      <div id="plot"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function berechneKennlinie(n0, nN, MN) {
+  const m = (nN - n0) / MN;
+  return {
+    steigung: m,
+    funktion: M => n0 + m * M
+  };
+}
+
+function updatePlot(initial=false) {
+  const n0 = parseFloat(document.getElementById('n0').value);
+  const nN = parseFloat(document.getElementById('nN').value);
+  const MN = parseFloat(document.getElementById('MN').value);
+  const Mgesucht = parseFloat(document.getElementById('Mgesucht').value);
+  const out = document.getElementById('textErgebnis');
+
+  if (isNaN(n0) || isNaN(nN) || isNaN(MN) || MN <= 0) {
+    const Mwerte = [], nwerte = [];
+    for (let M = 0; M <= 60; M += 2) {
+      Mwerte.push(M);
+      nwerte.push(1600 - 3*M);
+    }
+    const traceDemo = {
+      x: Mwerte,
+      y: nwerte,
+      mode: 'lines',
+      name: 'Beispiel-Kennlinie',
+      line: {color: '#aaaaaa', width: 2, dash: 'dot'}
+    };
+    const layoutDemo = {
+      margin: {l: 60, r: 20, t: 10, b: 55},
+      xaxis: {title: "Drehmoment M [Nm]", rangemode: 'tozero'},
+      yaxis: {title: "Drehzahl n [min⁻¹]", rangemode: 'tozero'},
+      legend: {orientation: 'h', y: -0.2}
+    };
+    Plotly.newPlot('plot', [traceDemo], layoutDemo, {responsive:true});
+    out.textContent = initial
+      ? "Geben Sie Ihre Aufgabenwerte ein und klicken Sie auf „Kennlinie zeichnen“."
+      : "Bitte zuerst sinnvolle Werte für n₀, n_N und M_N eingeben.";
+    return;
+  }
+
+  const {funktion} = berechneKennlinie(n0, nN, MN);
+  const Mmax = Math.max(MN * 1.2, (isNaN(Mgesucht)?0:Mgesucht) * 1.2, MN + 10);
+  const Mwerte = [], nwerte = [];
+  const step = Mmax / 50;
+  for (let M = 0; M <= Mmax; M += step) {
+    Mwerte.push(M);
+    nwerte.push(funktion(M));
+  }
+
+  let nGes = null;
+  if (!isNaN(Mgesucht)) nGes = funktion(Mgesucht);
+
+  const traceKennlinie = {
+    x: Mwerte,
+    y: nwerte,
+    mode: 'lines',
+    name: 'Kennlinie n(M)',
+    line: {color: '#205493', width: 3}
+  };
+  const traceLeerlauf = {
+    x: [0], y: [n0],
+    mode: 'markers',
+    name: 'Leerlauf',
+    marker: {color: '#666', size: 9, symbol: 'circle-open'}
+  };
+  const traceNenn = {
+    x: [MN], y: [nN],
+    mode: 'markers',
+    name: 'Nennpunkt',
+    marker: {color: '#008000', size: 10, symbol: 'diamond'}
+  };
+  const traces = [traceKennlinie, traceLeerlauf, traceNenn];
+
+  const layout = {
+    margin: {l: 60, r: 20, t: 10, b: 55},
+    xaxis: {title: "Drehmoment M [Nm]", rangemode: 'tozero', zeroline: true},
+    yaxis: {title: "Drehzahl n [min⁻¹]", rangemode: 'tozero', zeroline: true},
+    legend: {orientation: 'h', y: -0.2}
+  };
+
+  if (nGes !== null && !isNaN(nGes)) {
+    traces.push({
+      x: [Mgesucht],
+      y: [nGes],
+      mode: 'markers',
+      name: 'gesuchter Punkt',
+      marker: {color: '#d66a00', size: 11, symbol: 'x'}
+    });
+    out.innerHTML =
+      "Rechnerische Lösung (zur Kontrolle): bei <strong>M = " +
+      Mgesucht.toFixed(1) + " Nm</strong> ergibt sich eine Drehzahl von " +
+      "<strong>n ≈ " + nGes.toFixed(1) + " min⁻¹</strong>.<br>" +
+      "Schätzen Sie den Punkt zuerst in der Grafik und lesen Sie ihn " +
+      "anschließend mit dem Tooltip ab.";
+  } else {
+    out.textContent =
+      "Geben Sie ein gesuchtes Drehmoment M(gesucht) an, um einen Punkt auf der Kennlinie zu markieren.";
+  }
+
+  Plotly.newPlot('plot', traces, layout, {responsive: true});
+}
+
+document.getElementById('update').addEventListener('click', () => updatePlot(false));
+updatePlot(true);
+</script>
+</body>
+</html>
